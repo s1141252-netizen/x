@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>迷宮遊戲</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            flex-direction: column;
+        }
+        h1 {
+            color: #e94560;
+            margin-bottom: 20px;
+            font-size: 36px;
+        }
+        #gameContainer {
+            position: relative;
+        }
+        canvas {
+            border: 4px solid #e94560;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.5);
+        }
+        #ui {
+            color: white;
+            font-size: 20px;
+            margin-top: 15px;
+            text-align: center;
+        }
+        #level {
+            color: #ffd700;
+        }
+        .controls {
+            color: #aaa;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧩 迷宮遊戲</h1>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="500" height="500"></canvas>
+    </div>
+    <div id="ui">
+        <div>關卡: <span id="level">1</span></div>
+        <div class="controls">⬆️⬇️⬅️➡️ 移動 | R 重新開始</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const CELL_SIZE = 25;
+        const COLS = 20;
+        const ROWS = 20;
+
+        let currentLevel = 1;
+        let player = { x: 1, y: 1 };
+        let exit = { x: 18, y: 18 };
+        let maze = [];
+        let gameWon = false;
+
+        const levels = [
+            [
+                [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1],
+                [1,0,1,1,1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,1],
+                [1,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,1],
+                [1,0,1,0,1,1,1,1,1,1,0,1,1,1,1,1,0,1,0,1],
+                [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,1],
+                [1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                [1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1],
+                [1,0,1,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,1],
+                [1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,1,1,1,0,1],
+                [1,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,1,0,1],
+                [1,1,1,0,1,1,1,1,1,0,1,0,1,1,1,1,0,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,0,1],
+                [1,0,1,1,1,1,1,1,1,1,1,0,1,0,1,1,1,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+                [1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,1],
+                [1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,1,0,1],
+                [1,0,1,1,1,0,0,0,1,0,1,1,1,1,1,1,0,0,0,1],
+                [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+            ],
+            [
+                [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+                [1,0,1,0,1,0,1,1,1,0,1,0,1,1,1,1,1,1,0,1],
+                [1,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1],
+                [1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,0,1,0,1],
+                [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1,0,1],
+                [1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,0,1,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                [1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,0,1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,0,1,0,1,0,1,0,1,0,1,1,1,1,1,1,1,1,0,1],
+                [1,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,1,0,1],
+                [1,1,1,1,1,1,1,0,1,0,1,0,1,1,1,1,0,1,0,1],
+                [1,0,0,0,0,0,0,0,1,0,1,0,1,0,0,0,0,1,0,1],
+                [1,0,1,1,1,1,1,1,1,0,1,0,1,0,1,1,1,1,0,1],
+                [1,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+                [1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                [1,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+                [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+            ],
+            [
+                [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1],
+                [1,0,1,0,1,1,1,0,1,0,1,1,1,0,1,0,1,1,0,1],
+                [1,0,0,0,1,0,0,0,1,0,1,0,0,0,1,0,1,0,0,1],
+                [1,1,1,0,1,0,1,1,1,0,1,0,1,1,1,0,1,0,1,1],
+                [1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1],
+                [1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1],
+                [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                [1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,1],
+                [1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,1,0,1],
+                [1,0,1,1,1,0,1,0,1,0,1,1,1,1,1,1,0,1,0,1],
+                [1,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1,0,1],
+                [1,0,1,0,1,1,1,1,1,1,1,0,1,1,0,1,0,1,0,1],
+                [1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,1],
+                [1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1,0,1],
+                [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1],
+                [1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1],
+                [1,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,0,0,0,1,1,1,0,1,0,1,1,1,1,1,1,1,1,0,1],
+                [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+            ]
+        ];
+
+        function initLevel(level) {
+            maze = levels[level - 1];
+            player = { x: 1, y: 1 };
+            exit = { x: 18, y: 18 };
+            gameWon = false;
+            document.getElementById('level').textContent = level;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    if (maze[y][x] === 1) {
+                        ctx.fillStyle = '#0f3460';
+                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                        ctx.strokeStyle = '#16213e';
+                        ctx.strokeRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    } else {
+                        ctx.fillStyle = '#1a1a2e';
+                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                        ctx.strokeStyle = '#16213e';
+                        ctx.strokeRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    }
+                }
+            }
+
+            ctx.fillStyle = '#e94560';
+            ctx.beginPath();
+            ctx.arc(exit.x * CELL_SIZE + CELL_SIZE/2, exit.y * CELL_SIZE + CELL_SIZE/2, CELL_SIZE/3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffd700';
+            ctx.fillRect(player.x * CELL_SIZE + 4, player.y * CELL_SIZE + 4, CELL_SIZE - 8, CELL_SIZE - 8);
+
+            if (gameWon) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#ffd700';
+                ctx.font = 'bold 40px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('過關!', canvas.width/2, canvas.height/2);
+                ctx.font = '20px Arial';
+                ctx.fillStyle = '#fff';
+                ctx.fillText('按任意鍵繼續', canvas.width/2, canvas.height/2 + 40);
+            }
+        }
+
+        function movePlayer(dx, dy) {
+            if (gameWon) return;
+
+            const newX = player.x + dx;
+            const newY = player.y + dy;
+
+            if (maze[newY][newX] === 0) {
+                player.x = newX;
+                player.y = newY;
+
+                if (player.x === exit.x && player.y === exit.y) {
+                    gameWon = true;
+                    if (currentLevel < levels.length) {
+                        setTimeout(() => {
+                            currentLevel++;
+                            initLevel(currentLevel);
+                            draw();
+                        }, 1500);
+                    }
+                }
+            }
+            draw();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (gameWon && currentLevel >= levels.length) {
+                currentLevel = 1;
+                initLevel(1);
+                draw();
+                return;
+            }
+
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    movePlayer(0, -1);
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    movePlayer(0, 1);
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    movePlayer(-1, 0);
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    movePlayer(1, 0);
+                    break;
+                case 'r':
+                case 'R':
+                    initLevel(currentLevel);
+                    draw();
+                    break;
+            }
+        });
+
+        initLevel(1);
+        draw();
+    </script>
+</body>
+</html>
